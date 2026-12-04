@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { filterListings, showClearButton, resultCountText } from './utils/searchUtils';
 import {
   StyleSheet, Text, View, SafeAreaView, TextInput,
@@ -10,6 +10,9 @@ import { isVtEmail } from './utils/validateEmail';
 
 import { isValidCode } from './utils/validateCode';
 
+// talks to the Python verification API (backend/app.py)
+import { sendCode, verifyCode } from './api/verificationApi';
+
 // create-listing helpers
 import {
   type Listing, type ListingForm, type ListingFormErrors, emptyListingForm, MAX_TITLE_LENGTH,
@@ -18,6 +21,9 @@ import {
 
 // safe meetup spots
 import { MEETUP_SPOTS, getMeetupSpot, suggestMeetupSpot, meetupMessage } from './utils/meetupSpots';
+
+// Matches the backend's resend cooldown (verification_store.py)
+const RESEND_COOLDOWN_SECONDS = 30;
 
 // Starting mock data. Listings live in state (below) so sellers can add more.
 const initialListings: Listing[] = [
@@ -35,6 +41,11 @@ export default function App() {
   const [emailError, setEmailError] = useState('');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
+  const [codeNotice, setCodeNotice] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  // seconds until "Send a new code" is allowed again
+  const [resendIn, setResendIn] = useState(0);
   const [query, setQuery] = useState('');
   const [activeListing, setActiveListing] = useState<Listing | null>(null);
   const [messages, setMessages] = useState<Message[]>([
@@ -48,6 +59,13 @@ export default function App() {
   const [formErrors, setFormErrors] = useState<ListingFormErrors>({});
   // null = use the suggested spot for the open listing
   const [meetupSpotId, setMeetupSpotId] = useState<string | null>(null);
+
+  // Count down the resend timer once a second
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn(s => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   // Filter listings using the improved search function
   const filtered = filterListings(listings, query);
@@ -98,25 +116,78 @@ export default function App() {
     postMessage(draft.trim());
     setDraft('');
   };
-     // New VT Email Check
-    const handleSendCode = () => {
+
+  // ----- Email verification -----
+  // Check the email locally, then ask the backend to email a code.
+  const handleSendCode = async () => {
+    if (sendingCode) return;
     const trimmed = email.trim();
-    if (!isVtEmail(email)) {
+    if (!isVtEmail(trimmed)) {
       setEmailError('Enter a valid VT email ending in @vt.edu to get a code.');
       return;
     }
     setEmail(trimmed);
     setEmailError('');
+    setSendingCode(true);
+    const result = await sendCode(trimmed);
+    setSendingCode(false);
+
+    if (!result.ok && !result.retryAfter) {
+      setEmailError(result.error);
+      return;
+    }
+    // A code is on its way, or one was sent moments ago (retryAfter):
+    // either way the student should go check their inbox.
+    setCode('');
+    setCodeError('');
+    setCodeNotice('');
+    setResendIn(result.ok ? RESEND_COOLDOWN_SECONDS : result.retryAfter ?? 0);
     setScreen('verify');
   };
-  const handleVerify = () => {
-  if (!isValidCode(code)) {
-    setCodeError('Enter the 6-digit code we sent to your email.');
-    return;
-  }
-  setCodeError('');
-  setScreen('browse');
-};
+
+  // Check the code's format locally, then ask the backend if it's right.
+  const handleVerify = async () => {
+    if (verifying) return;
+    if (!isValidCode(code)) {
+      setCodeError('Enter the 6-digit code we sent to your email.');
+      return;
+    }
+    setCodeError('');
+    setVerifying(true);
+    const result = await verifyCode(email, code);
+    setVerifying(false);
+
+    if (!result.ok) {
+      setCodeError(result.error);
+      return;
+    }
+    setScreen('browse');
+  };
+
+  const handleResendCode = async () => {
+    if (sendingCode || resendIn > 0) return;
+    setCodeError('');
+    setCodeNotice('');
+    setSendingCode(true);
+    const result = await sendCode(email);
+    setSendingCode(false);
+
+    if (!result.ok) {
+      if (result.retryAfter) setResendIn(result.retryAfter);
+      setCodeError(result.error);
+      return;
+    }
+    setCode('');
+    setCodeNotice(`We sent a new code to ${email}.`);
+    setResendIn(RESEND_COOLDOWN_SECONDS);
+  };
+
+  const backToLogin = () => {
+    setCode('');
+    setCodeError('');
+    setCodeNotice('');
+    setScreen('login');
+  };
 
   // ---------- LOGIN ----------
   if (screen === 'login') {
@@ -139,8 +210,14 @@ export default function App() {
           <Text style={styles.hint}>{"Must end in @vt.edu — that's how we verify you're a Hokie."}</Text>
           {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
 
-          <TouchableOpacity style={styles.btn} onPress={handleSendCode}>
-            <Text style={styles.btnText}>Send code</Text>
+          <TouchableOpacity
+            style={[styles.btn, sendingCode ? styles.btnDisabled : null]}
+            onPress={handleSendCode}
+            disabled={sendingCode}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: sendingCode, busy: sendingCode }}
+          >
+            <Text style={styles.btnText}>{sendingCode ? 'Sending…' : 'Send code'}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -163,12 +240,35 @@ export default function App() {
             value={code}
             onChangeText={(t) => { setCode(t); if (codeError) setCodeError(''); }}
             maxLength={6}
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
           />
           {codeError ? <Text style={styles.errorText}>{codeError}</Text> : null}
-          <TouchableOpacity style={styles.btn} onPress={handleVerify}>
-            <Text style={styles.btnText}>Verify</Text>
+          {codeNotice && !codeError ? <Text style={styles.hint}>{codeNotice}</Text> : null}
+          <TouchableOpacity
+            style={[styles.btn, verifying ? styles.btnDisabled : null]}
+            onPress={handleVerify}
+            disabled={verifying}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: verifying, busy: verifying }}
+          >
+            <Text style={styles.btnText}>{verifying ? 'Checking…' : 'Verify'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setCode(''); setCodeError(''); setScreen('login'); }}>
+          <TouchableOpacity
+            onPress={handleResendCode}
+            disabled={sendingCode || resendIn > 0}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: sendingCode || resendIn > 0 }}
+          >
+            <Text style={[styles.linkText, sendingCode || resendIn > 0 ? styles.linkTextDisabled : null]}>
+              {sendingCode
+                ? 'Sending a new code…'
+                : resendIn > 0
+                  ? `Send a new code in ${resendIn}s`
+                  : "Didn't get it? Send a new code"}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={backToLogin}>
             <Text style={styles.linkText}>← Use a different email</Text>
           </TouchableOpacity>
         </View>
@@ -432,7 +532,9 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 12, color: '#F2A65A', marginTop: 6, fontWeight: '700' },
   btn: { backgroundColor: '#E5751F', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 18 },
   btnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  btnDisabled: { opacity: 0.6 },
   linkText: { color: '#F0DCC9', fontSize: 13, textAlign: 'center', marginTop: 16 },
+  linkTextDisabled: { opacity: 0.6 },
   browseContainer: { flex: 1, backgroundColor: '#FBF6F1' },
   topbar: { backgroundColor: '#7A1B3A', padding: 20 },
   backArrow: { color: '#FBF6F1', fontWeight: '700' },
