@@ -9,6 +9,7 @@ export type Listing = {
   price: number;
   seller: string;
   desc: string;
+  category?: string;
 };
 
 // What the seller types into the form. Price is a string because it comes

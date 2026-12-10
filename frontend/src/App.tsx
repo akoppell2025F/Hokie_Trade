@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { filterListings, showClearButton, resultCountText } from './utils/searchUtils';
+import { CATEGORIES, filterByCategory, type Category } from './utils/categoryFilter';
 import {
   StyleSheet, Text, View, SafeAreaView, TextInput,
   TouchableOpacity, ScrollView,
@@ -21,9 +22,9 @@ import { MEETUP_SPOTS, getMeetupSpot, suggestMeetupSpot, meetupMessage } from '.
 
 // Starting mock data. Listings live in state (below) so sellers can add more.
 const initialListings: Listing[] = [
-  { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester, no highlighting, matches current edition.' },
-  { id: 1, emoji: '🛋️', title: 'Mini Fridge — dorm size', course: '', price: 60, seller: 'Maria Lopez', desc: '3.2 cu ft, barely used, pickup near West AJ.' },
-  { id: 2, emoji: '📐', title: 'MATH 2114 Notes + Old Exams', course: 'MATH 2114', price: 15, seller: 'Sam Patel', desc: 'Full semester of notes plus two practice exams, PDF delivery.' },
+  { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester, no highlighting, matches current edition.', category: 'Textbook' },
+  { id: 1, emoji: '🛋️', title: 'Mini Fridge — dorm size', course: '', price: 60, seller: 'Maria Lopez', desc: '3.2 cu ft, barely used, pickup near West AJ.', category: 'Dorm Gear' },
+  { id: 2, emoji: '📐', title: 'MATH 2114 Notes + Old Exams', course: 'MATH 2114', price: 15, seller: 'Sam Patel', desc: 'Full semester of notes plus two practice exams, PDF delivery.', category: 'Supplies' },
 ];
 
 type Screen = 'login' | 'verify' | 'browse' | 'detail' | 'thread' | 'rating' | 'create';
@@ -44,13 +45,14 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [rating, setRating] = useState(0);
   const [listings, setListings] = useState<Listing[]>(initialListings);
+  const [category, setCategory] = useState<Category | null>(null);
   const [form, setForm] = useState<ListingForm>(emptyListingForm);
   const [formErrors, setFormErrors] = useState<ListingFormErrors>({});
   // null = use the suggested spot for the open listing
   const [meetupSpotId, setMeetupSpotId] = useState<string | null>(null);
 
   // Filter listings using the improved search function
-  const filtered = filterListings(listings, query);
+  const filtered = filterByCategory(filterListings(listings, query), category);
 
   // ----- Create listing -----
   const openCreate = () => {
@@ -201,6 +203,19 @@ export default function App() {
               </TouchableOpacity>
             ) : null}
           </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            {[null, ...CATEGORIES].map(c => (
+              <TouchableOpacity
+                key={c ?? 'all'}
+                style={[styles.chip, category === c && styles.chipActive]}
+                onPress={() => setCategory(c)}
+              >
+                <Text style={[styles.chipText, category === c && styles.chipTextActive]}>
+                  {c ?? 'All'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
           <Text style={styles.resultCount}>{resultCountText(filtered.length)}</Text>
           <ScrollView style={{ marginTop: 12 }}>
             {filtered.length === 0 ? (
@@ -479,4 +494,9 @@ const styles = StyleSheet.create({
   spotBadge: { backgroundColor: '#F2A65A', color: '#231512', fontSize: 11, fontWeight: '700', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 10, overflow: 'hidden' },
   spotSendBtn: { backgroundColor: '#7A1B3A', padding: 12, borderRadius: 12, alignItems: 'center', marginTop: 12 },
   spotSendText: { color: '#FBF6F1', fontWeight: '700', fontSize: 14 },
+  chipRow: { marginTop: 12, flexGrow: 0 },
+  chip: { backgroundColor: '#E6D9CE', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, marginRight: 8 },
+  chipActive: { backgroundColor: '#7A1B3A' },
+  chipText: { color: '#7A1B3A', fontWeight: '700', fontSize: 14 },
+  chipTextActive: { color: '#fff' },
 });
