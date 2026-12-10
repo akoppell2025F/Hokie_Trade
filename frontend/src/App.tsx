@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { filterListings, showClearButton, resultCountText } from './utils/searchUtils';
+import { type SortOption, SORT_OPTIONS, sortListings } from './utils/sortUtils';
 import {
   StyleSheet, Text, View, SafeAreaView, TextInput,
   TouchableOpacity, ScrollView,
@@ -51,6 +52,9 @@ export default function App() {
 
   // Filter listings using the improved search function
   const filtered = filterListings(listings, query);
+  // Price sorting (PM2.4): sort only the search results, never `listings` itself
+  const [sortOption, setSortOption] = useState<SortOption>('default');
+  const sorted = sortListings(filtered, sortOption);
 
   // ----- Create listing -----
   const openCreate = () => {
@@ -201,11 +205,36 @@ export default function App() {
               </TouchableOpacity>
             ) : null}
           </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.sortRow}
+            contentContainerStyle={styles.sortRowContent}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Sort listings"
+          >
+            {SORT_OPTIONS.map(option => {
+              const selected = option.value === sortOption;
+              return (
+                <TouchableOpacity
+                  key={option.value}
+                  style={[styles.sortChip, selected ? styles.sortChipSelected : null]}
+                  onPress={() => setSortOption(option.value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.sortChipText, selected ? styles.sortChipTextSelected : null]}>
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
           <Text style={styles.resultCount}>{resultCountText(filtered.length)}</Text>
           <ScrollView style={{ marginTop: 12 }}>
-            {filtered.length === 0 ? (
+            {sorted.length === 0 ? (
               <Text style={styles.emptyText}>No listings found</Text>
-            ) : filtered.map(l => (
+            ) : sorted.map(l => (
               <TouchableOpacity key={l.id} style={styles.card} onPress={() => openListing(l)}>
                 <Text style={{ fontSize: 28 }}>{l.emoji}</Text>
                 <View style={{ marginLeft: 12, flex: 1 }}>
@@ -479,4 +508,11 @@ const styles = StyleSheet.create({
   spotBadge: { backgroundColor: '#F2A65A', color: '#231512', fontSize: 11, fontWeight: '700', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 10, overflow: 'hidden' },
   spotSendBtn: { backgroundColor: '#7A1B3A', padding: 12, borderRadius: 12, alignItems: 'center', marginTop: 12 },
   spotSendText: { color: '#FBF6F1', fontWeight: '700', fontSize: 14 },
+  // price sorting
+  sortRow: { flexGrow: 0, marginTop: 12 },
+  sortRowContent: { gap: 8 },
+  sortChip: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E6D9CE', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14 },
+  sortChipSelected: { backgroundColor: '#7A1B3A', borderColor: '#7A1B3A' },
+  sortChipText: { color: '#3A2A26', fontWeight: '700', fontSize: 13 },
+  sortChipTextSelected: { color: '#FBF6F1' },
 });
