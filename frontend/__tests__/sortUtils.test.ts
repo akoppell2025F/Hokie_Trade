@@ -1,6 +1,6 @@
 // Uses Jest globals (describe/it/expect) via the jest-expo preset.
 //
-// AI-assisted (Claude Code, Opus 5.5): tests generated from the US-007
+// AI-assisted (Claude Code, Opus 5.5): tests generated from the US-008
 // acceptance criteria in docs/requirements/price-sorting-user-stories.md.
 // Reviewed by Anvit Koppella.
 import { sortListings, SORT_OPTIONS } from '../src/utils/sortUtils';

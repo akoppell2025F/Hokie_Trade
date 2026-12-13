@@ -1,6 +1,6 @@
 # User Stories: Hokie Trade – Price Sorting
 
-## US-007 — Sort listings by price
+## US-008 — Sort listings by price
 
 **Story:** As a VT student browsing Hokie Trade on a budget, I want to sort listings by price from low to high or high to low, so that I can quickly find the cheapest option (or the best-quality, higher-priced one) without scrolling through every listing.
 
