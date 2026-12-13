@@ -6,13 +6,23 @@ A marketplace made only for verified Virginia Tech students to buy, sell, and tr
 
 ## Team
 
+### Project 2
+
+| Name |
+|---|
+| Anvit Koppella |
+| Tyson Jones |
+| Clayton Kepperling |
+
+### Project 1
+
+Project 1 was built by The Bubble Guppies (Nathan Bezabeh, Nyla Eyob, Delina Gebrehiwot).
+
 | Name | Email |
 |---|---|
 | Nathan Bezabeh | nathanb05@vt.edu |
 | Nyla Eyob | nyla@vt.edu |
 | Delina Gebrehiwot | delina@vt.edu |
-
-Project 1 was built by The Bubble Guppies (Nathan Bezabeh, Nyla Eyob, Delina Gebrehiwot).
 
 ## The Problem
 
@@ -42,7 +52,7 @@ See the [open issues](../../issues) for known bugs and planned features.
 
 - [Product requirements](docs/product/PRODUCT.md) – requirements, survey findings, and user stories
 - [System design](docs/design/SYSTEM.md) – original planned architecture and data model (Next.js + Firebase; not what the prototype uses)
-- [User stories](docs/requirements/) – US-001 search, US-002 email verification, US-003 VT email validation, US-004–006 search feedback, US-007 checking the verification code, price sorting
+- [User stories](docs/requirements/) – US-001 search, US-002 email verification, US-003 VT email validation, US-004–006 search feedback, US-007 checking the verification code, US-008 price sorting
 - [Architecture decisions](docs/design/) – ADR-0001 to ADR-0004
 - [Research](docs/research/) – survey results and usability study
 

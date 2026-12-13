@@ -1,6 +1,6 @@
 # Implementation Sketch: Price Sorting
 
-**Requirement:** [US-007](../requirements/price-sorting-user-stories.md)
+**Requirement:** [US-008](../requirements/price-sorting-user-stories.md)
 
 ## Goal
 Let students sort the browse screen by **Default**, **Price: Low to High**, or **Price: High to Low**, on top of the existing search, without changing the stored listings and with as few changes to `App.tsx` as possible (a teammate is adding category filters in the same file).
