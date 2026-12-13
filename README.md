@@ -22,6 +22,8 @@ VT students trade things with each other all the time, but they use general apps
 
 - Sign up with an `@vt.edu` email and a verification code
 - Search listings by course number (for example, "CS 3704"), title, or description
+- Filter listings by category (Textbook, Supplies, Dorm Gear, Service)
+- Sort listings by price, low to high or high to low
 - Create a listing as a seller
 - View a listing and its verified seller
 - Message the seller inside the app
@@ -40,7 +42,7 @@ See the [open issues](../../issues) for known bugs and planned features.
 
 - [Product requirements](docs/product/PRODUCT.md) – requirements, survey findings, and user stories
 - [System design](docs/design/SYSTEM.md) – original planned architecture and data model (Next.js + Firebase; not what the prototype uses)
-- [User stories](docs/requirements/) – US-001 search, US-002 email verification, US-003 VT email validation, US-004–006 search feedback, US-007 checking the verification code
+- [User stories](docs/requirements/) – US-001 search, US-002 email verification, US-003 VT email validation, US-004–006 search feedback, US-007 checking the verification code, price sorting
 - [Architecture decisions](docs/design/) – ADR-0001 to ADR-0004
 - [Research](docs/research/) – survey results and usability study
 
@@ -60,7 +62,7 @@ See the [open issues](../../issues) for known bugs and planned features.
 ```bash
 git clone https://github.com/akoppell2025F/Hokie_Trade
 cd Hokie_Trade/backend
-python -m venv .venv
+python3 -m venv .venv              # Windows: py -3.12 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
@@ -98,9 +100,10 @@ npx expo start
 
 1. Enter your `@vt.edu` email and tap **Send code**. Enter the 6-digit code from the email and tap **Verify**.
 2. Type `CS 3704` in the search box.
-3. Open the textbook listing and tap **Contact Seller**.
-4. Send a message, then tap **Trade complete** and leave a rating.
-5. Back on the browse screen, tap **+ Sell an item** to post your own listing.
+3. Tap a category chip (for example, **Textbook**) and a sort option (for example, **Price: Low to High**). They work together with the search.
+4. Open the textbook listing and tap **Contact Seller**. Pick a safe meetup spot and propose it.
+5. Send a message, then tap **Trade complete** and leave a rating.
+6. Back on the browse screen, tap **+ Sell an item** to post your own listing.
 
 ### Run the tests
 
@@ -138,7 +141,7 @@ frontend/                 Expo / React Native app
   assets/                 App icons and images
   src/App.tsx             All screens, mock data, and styles
   src/api/                Client for the verification API
-  src/utils/              Search, email validation, and listing-form helpers
+  src/utils/              Search, category filter, price sorting, validation, listing-form, and meetup-spot helpers
   __tests__/              Jest unit and screen-interaction tests
 backend/
   app.py                  Flask API: /api/send-code, /api/verify
@@ -150,8 +153,8 @@ docs/
   design/                 System design, implementation sketches, and ADRs
   requirements/           User stories
   research/               Survey results and usability study
-  course-tooling/           CS3704 course agent setup (not needed to run the app)
-AGENTS.md, CLAUDE.md      Instructions for AI coding tools
+course-tooling/           CS3704 course agent setup (not needed to run the app)
+AGENTS.md                 Instructions for AI coding tools (.claude/CLAUDE.md points to it)
 ```
 
 ## AI Use
