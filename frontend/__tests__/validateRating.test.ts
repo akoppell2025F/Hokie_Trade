@@ -4,9 +4,9 @@
  * Prompt: I asked Claude for feature suggestions, picked the rating change, and
  * asked where in App.tsx to make it. Claude wrote isValidRating and these tests.
  * Reviewed and run by me; all tests pass with `npm test`.
- * Function under test: isValidRating in validateRating.ts.
+ * Function under test: isValidRating in src/utils/validateRating.ts.
  */
-import { isValidRating } from '../validateRating';
+import { isValidRating } from '../src/utils/validateRating';
 
 test('accepts ratings 1 through 5', () => {
   [1, 2, 3, 4, 5].forEach(n => expect(isValidRating(n)).toBe(true));

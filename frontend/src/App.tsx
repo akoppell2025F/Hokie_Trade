@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
-import { filterListings, showClearButton, resultCountText } from './searchUtils';
+import { filterListings, showClearButton, resultCountText } from './utils/searchUtils';
 import {
   StyleSheet, Text, View, SafeAreaView, TextInput,
   TouchableOpacity, ScrollView,
 } from 'react-native';
 
-import { isValidRating } from './validateRating';
+import { isValidRating } from './utils/validateRating';
 
 // new vt email check
-import { isVtEmail } from './validateEmail';
+import { isVtEmail } from './utils/validateEmail';
+
+import { isValidCode } from './utils/validateCode';
 
 // create-listing helpers
 import {
   type Listing, type ListingForm, type ListingFormErrors, emptyListingForm, MAX_TITLE_LENGTH,
   validateListing, buildListing, nextListingId, sellerNameFromEmail, formatPrice,
-} from './listingForm';
+} from './utils/listingForm';
+
+// safe meetup spots
+import { MEETUP_SPOTS, getMeetupSpot, suggestMeetupSpot, meetupMessage } from './utils/meetupSpots';
 
 // Starting mock data. Listings live in state (below) so sellers can add more.
 const initialListings: Listing[] = [
@@ -31,6 +36,7 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [query, setQuery] = useState('');
   const [activeListing, setActiveListing] = useState<Listing | null>(null);
   const [messages, setMessages] = useState<Message[]>([
@@ -44,6 +50,8 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
   const [listings, setListings] = useState<Listing[]>(initialListings);
   const [form, setForm] = useState<ListingForm>(emptyListingForm);
   const [formErrors, setFormErrors] = useState<ListingFormErrors>({});
+  // null = use the suggested spot for the open listing
+  const [meetupSpotId, setMeetupSpotId] = useState<string | null>(null);
 
   // Filter listings using the improved search function
   const filtered = filterListings(listings, query);
@@ -77,16 +85,22 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
 
   const openListing = (l: Listing) => {
     setActiveListing(l);
+    setMeetupSpotId(null); // each listing starts with its own suggestion
     setScreen('detail');
+  };
+
+  // Send a message from the buyer, then a scripted reply from the seller
+  const postMessage = (text: string) => {
+    setMessages(prev => [...prev, { from: 'me', text }]);
+    setTimeout(() => {
+      setMessages(prev => [...prev, { from: 'them', text: 'Sounds good, see you then!' }]);
+    }, 600);
   };
 
   const sendMessage = () => {
     if (!draft.trim()) return;
-    setMessages(prev => [...prev, { from: 'me', text: draft }]);
+    postMessage(draft.trim());
     setDraft('');
-    setTimeout(() => {
-      setMessages(prev => [...prev, { from: 'them', text: 'Sounds good, see you then!' }]);
-    }, 600);
   };
      // New VT Email Check
     const handleSendCode = () => {
@@ -99,6 +113,15 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
     setEmailError('');
     setScreen('verify');
   };
+  const handleVerify = () => {
+  if (!isValidCode(code)) {
+    setCodeError('Enter the 6-digit code we sent to your email.');
+    return;
+  }
+  setCodeError('');
+  setScreen('browse');
+};
+
   const handleSubmitRating = () => {
   if (!activeListing) return;
   if (!isValidRating(rating)) {
@@ -129,7 +152,7 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
             value={email}
             onChangeText={(t) => { setEmail(t); if (emailError) setEmailError(''); }}
           />
-          <Text style={styles.hint}>Must end in @vt.edu — that's how we verify you're a Hokie.</Text>
+          <Text style={styles.hint}>{"Must end in @vt.edu — that's how we verify you're a Hokie."}</Text>
           {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
 
           <TouchableOpacity style={styles.btn} onPress={handleSendCode}>
@@ -140,7 +163,7 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
     );
   }
 
-  // ---------- VERIFY CODE ----------
+    // ---------- VERIFY CODE ----------
   if (screen === 'verify') {
     return (
       <SafeAreaView style={styles.loginContainer}>
@@ -149,24 +172,26 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
           <Text style={styles.tagline}>We sent a 6-digit code to {email}.</Text>
           <Text style={styles.fieldLabel}>Verification code</Text>
           <TextInput
-            style={styles.field}
+            style={[styles.field, codeError ? styles.fieldError : null]}
             placeholder="123456"
             placeholderTextColor="#D9B9A6"
             keyboardType="number-pad"
             value={code}
-            onChangeText={setCode}
+            onChangeText={(t) => { setCode(t); if (codeError) setCodeError(''); }}
             maxLength={6}
           />
-          <TouchableOpacity style={styles.btn} onPress={() => setScreen('browse')}>
+          {codeError ? <Text style={styles.errorText}>{codeError}</Text> : null}
+          <TouchableOpacity style={styles.btn} onPress={handleVerify}>
             <Text style={styles.btnText}>Verify</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setScreen('login')}>
+          <TouchableOpacity onPress={() => { setCode(''); setCodeError(''); setScreen('login'); }}>
             <Text style={styles.linkText}>← Use a different email</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
   }
+
 
   // ---------- BROWSE ----------
   if (screen === 'browse') {
@@ -253,6 +278,8 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
 
   // ---------- MESSAGE THREAD ----------
   if (screen === 'thread' && activeListing) {
+    const suggestedSpot = suggestMeetupSpot(activeListing);
+    const selectedSpot = (meetupSpotId && getMeetupSpot(meetupSpotId)) || suggestedSpot;
     return (
       <SafeAreaView style={styles.browseContainer}>
         <View style={styles.topbar}>
@@ -270,8 +297,29 @@ const [ratings, setRatings] = useState<Record<string, number>>({});
             </View>
           ))}
           <View style={styles.safeSpot}>
-            <Text style={{ fontWeight: '700', fontSize: 13 }}>📍 Suggested safe meetup spot</Text>
-            <Text style={{ color: '#6A5750', fontSize: 13 }}>Newman Library, main entrance</Text>
+            <Text style={{ fontWeight: '700', fontSize: 13 }}>📍 Pick a safe meetup spot</Text>
+            <Text style={styles.spotHint}>Busy, public places on campus. Meet during the day if you can.</Text>
+            {MEETUP_SPOTS.map(spot => {
+              const selected = spot.id === selectedSpot.id;
+              return (
+                <TouchableOpacity
+                  key={spot.id}
+                  style={[styles.spotOption, selected ? styles.spotOptionSelected : null]}
+                  onPress={() => setMeetupSpotId(spot.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.spotName}>{spot.name}</Text>
+                    <Text style={styles.spotDetail}>{spot.detail}</Text>
+                  </View>
+                  {spot.id === suggestedSpot.id ? <Text style={styles.spotBadge}>Suggested</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity style={styles.spotSendBtn} onPress={() => postMessage(meetupMessage(selectedSpot))}>
+              <Text style={styles.spotSendText}>Propose {selectedSpot.name}</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
         <View style={styles.inputRow}>
@@ -445,4 +493,13 @@ const styles = StyleSheet.create({
   formHint: { fontSize: 12, color: '#6A5750', marginTop: 6 },
   formError: { fontSize: 12, color: '#A8410F', marginTop: 6, fontWeight: '700' },
   ratingErrorText: { fontSize: 13, color: '#B3261E', fontWeight: '700', marginBottom: 8 },
+  // meetup spot picker
+  spotHint: { color: '#6A5750', fontSize: 12, marginTop: 2, marginBottom: 8 },
+  spotOption: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#E6D9CE', borderRadius: 12, padding: 12, marginTop: 8 },
+  spotOptionSelected: { borderColor: '#7A1B3A', borderWidth: 2 },
+  spotName: { fontWeight: '700', fontSize: 14, color: '#231512' },
+  spotDetail: { color: '#6A5750', fontSize: 12, marginTop: 2 },
+  spotBadge: { backgroundColor: '#F2A65A', color: '#231512', fontSize: 11, fontWeight: '700', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 10, overflow: 'hidden' },
+  spotSendBtn: { backgroundColor: '#7A1B3A', padding: 12, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  spotSendText: { color: '#FBF6F1', fontWeight: '700', fontSize: 14 },
 });
