@@ -30,9 +30,9 @@ VT students trade things with each other all the time, but they use general apps
 
 ## Project Status
 
-This is a **working prototype** built with React Native, Expo, and TypeScript. It runs on a real phone through Expo Go. It uses **mock data** stored in memory, so nothing is saved, email verification is simulated in the app, and messages are scripted.
+This is a **working prototype** built with React Native, Expo, and TypeScript. It runs on a real phone through Expo Go. Listings use **mock data** stored in memory, so nothing is saved, and messages are scripted.
 
-The `backend/` folder has a tested Python module that sends real verification codes by email over SMTP ([ADR-0001](docs/adr/ADR-0001-python-smtp-email-verification.md)). It is not connected to the app yet.
+Sign-in is real: the `backend/` folder has a small Python (Flask) API that emails a 6-digit code to the student's @vt.edu address and checks it. Codes expire after 10 minutes, allow 5 tries, work once, and a new one can be requested every 30 seconds ([ADR-0001](docs/design/ADR-0001-python-smtp-email-verification.md), [ADR-0004](docs/design/ADR-0004-verification-code-check-api.md)).
 
 See the [open issues](../../issues) for known bugs and planned features.
 
@@ -40,8 +40,8 @@ See the [open issues](../../issues) for known bugs and planned features.
 
 - [Product requirements](docs/product/PRODUCT.md) – requirements, survey findings, and user stories
 - [System design](docs/design/SYSTEM.md) – original planned architecture and data model (Next.js + Firebase; not what the prototype uses)
-- [User stories](docs/requirements/) – US-001 search, US-002 email verification, US-003 VT email validation
-- [Architecture decisions](docs/adr/) – ADR-0001, ADR-0002
+- [User stories](docs/requirements/) – US-001 search, US-002 email verification, US-003 VT email validation, US-004–006 search feedback, US-007 checking the verification code
+- [Architecture decisions](docs/design/) – ADR-0001 to ADR-0004
 - [Research](docs/research/) – survey results and usability study
 
 ## How to Run It
@@ -52,12 +52,39 @@ See the [open issues](../../issues) for known bugs and planned features.
 - [Git](https://git-scm.com)
 - The **Expo Go** app on your phone (App Store or Google Play)
 - Your phone and computer on the **same Wi-Fi network**
-- Python 3.10+ (only for the backend tests)
+- Python 3.12 (for the backend)
+- An email account that can send over SMTP, such as a Gmail account with an [app password](https://support.google.com/accounts/answer/185833), or a testing inbox like Mailtrap
 
-### Steps
+### 1. Start the backend
 
 ```bash
 git clone https://github.com/akoppell2025F/Hokie_Trade
+cd Hokie_Trade/backend
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+export SMTP_HOST=smtp.gmail.com     # Windows PowerShell: $env:SMTP_HOST="smtp.gmail.com"
+export SMTP_USERNAME=you@gmail.com
+export SMTP_PASSWORD=your-app-password
+python app.py
+```
+
+The API runs on port 8000. Check it by opening `http://localhost:8000/api/health`.
+
+### 2. Point the app at the backend
+
+Find your computer's Wi-Fi IP address (macOS: `ipconfig getifaddr en0`; Windows: `ipconfig`). Then create `frontend/.env.local` (it is git-ignored) with:
+
+```
+EXPO_PUBLIC_API_URL=http://<your-computer's-IP>:8000
+```
+
+On a phone, `localhost` means the phone itself, so the IP address is needed. For the web build (`npm run web`) you can use `http://localhost:8000`.
+
+### 3. Start the app
+
+```bash
 cd Hokie_Trade/frontend
 npm install
 npx expo start
@@ -69,7 +96,7 @@ npx expo start
 
 ### Try the main flow
 
-1. Enter an email ending in `@vt.edu` and tap **Send code**, then enter any 6 digits and tap **Verify**.
+1. Enter your `@vt.edu` email and tap **Send code**. Enter the 6-digit code from the email and tap **Verify**.
 2. Type `CS 3704` in the search box.
 3. Open the textbook listing and tap **Contact Seller**.
 4. Send a message, then tap **Trade complete** and leave a rating.
@@ -83,15 +110,22 @@ cd frontend
 npm test
 npx tsc --noEmit
 
-# backend (pytest)
+# backend (Ruff, mypy, pytest)
 cd backend
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check .
+mypy .
 pytest
 ```
+
+No tests send real email or need the backend running.
 
 ### Troubleshooting
 
 - **Phone cannot connect:** make sure your phone and computer are on the same Wi-Fi, and that your computer is not on a VPN.
+- **"Can't reach Hokie Trade right now":** check that `python app.py` is running, that `EXPO_PUBLIC_API_URL` uses your computer's IP address (not `localhost`), and restart `npx expo start` after changing `.env.local`. Your firewall may also need to allow port 8000.
+- **"We couldn't send the email right now":** the backend terminal shows the SMTP error. Usually the SMTP settings are wrong, or Gmail needs an app password instead of your normal password.
+- **No email arrived:** check your spam folder, or wait 30 seconds and tap **Send a new code**.
 - **Typing does not work in the Android emulator:** use a real phone with Expo Go instead.
 - **A warning about `SafeAreaView` shows up:** it is only a deprecation notice and does not stop the app (tracked in the issues).
 
@@ -103,13 +137,17 @@ frontend/                 Expo / React Native app
   app.json                Expo configuration
   assets/                 App icons and images
   src/App.tsx             All screens, mock data, and styles
+  src/api/                Client for the verification API
   src/utils/              Search, email validation, and listing-form helpers
-  __tests__/              Jest unit tests
-backend/                  Python email verification module and pytest tests
+  __tests__/              Jest unit and screen-interaction tests
+backend/
+  app.py                  Flask API: /api/send-code, /api/verify
+  verification_store.py   Stores and checks codes (expiry, attempts, resend wait)
+  email_verification.py   Sends the code by email over SMTP
+  tests/                  pytest tests
 docs/
   product/                Product requirements (PRODUCT.md)
-  design/                 System design and implementation sketches
-  adr/                    Architecture decision records
+  design/                 System design, implementation sketches, and ADRs
   requirements/           User stories
   research/               Survey results and usability study
   course-tooling/           CS3704 course agent setup (not needed to run the app)
